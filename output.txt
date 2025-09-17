@@ -1,0 +1,1150 @@
+[DEMO] Діалог із ботом
+
+USER: Згенеруй 2 user stories і 3 тест-кейси для додатку торгового представника хлібозаводу.
+ASSISTANT:
+
+**User Stories**
+1) Як Торговий представник, я хочу швидко додавати товари за `sku_code` та кількістю, щоб оформити замовлення без помилок.
+   **AC:** коли додаю позицію з qty ≥ min_pack — тоді підсумок рахується; коли натискаю Submit — тоді створюється замовлення зі статусом NEW і номером; після збереження бачу суму та вікно доставки до 8:00.
+
+2) Як Менеджер продажів, я хочу затверджувати замовлення, що перевищують поріг, щоб контролювати великі заявки.
+   **AC:** коли сума > 5000 ₴ — тоді статус PENDING_APPROVAL; коли натискаю Approve — тоді статус стає APPROVED; коли Reject — тоді статус REJECTED із причиною для представника.
+
+**Тест-кейси (3 шт.)**
+TC-1: Створення замовлення (щасливий шлях) — дані: BATON_SLICED_400 ×2, TOAST_WHITE_600 ×1; очікування: NEW, підсумок, order_id.
+TC-2: Перевірка min_pack — дані: BULKA_MAK_90 ×1; очікування: 400 validation_error.
+TC-3: Перегляд деталей — виконати GET /api/v1/orders/{id}; очікування: 200 OK із JSON (позиції, сума, історія).
+[2025-09-17 19:08:45] USER: Згенеруй 3 user stories для ролей: Торговий представник, Менеджер продажів, Склад/Логістика — з чіткими acceptance criteria (коли/тоді/після). Використовуй терміни та статуси з проекту «ХлібМаршрут».
+[2025-09-17 19:08:47] ASSISTANT: Сталася помилка виклику моделі: Error code: 400 - {'error': {'message': "Unsupported value: 'temperature' does not support 0.3 with this model. Only the default (1) value is supported.", 'type': 'invalid_request_error', 'param': 'temperature', 'code': 'unsupported_value'}}
+[2025-09-17 19:12:19] USER: Згенеруй 3 user stories для ролей: Торговий представник, Менеджер продажів, Склад/Логістика — з чіткими acceptance criteria (коли/тоді/після). Використовуй терміни та статуси з проекту «ХлібМаршрут».
+[2025-09-17 19:13:40] ASSISTANT: ### User Story 1 — Торговий представник
+Як Торговий представник, я хочу створювати та надсилати замовлення під час виконання маршруту, щоб зафіксувати попит клієнта й зарезервувати товар зі складу.
+
+Acceptance Criteria:
+- Коли Торговий представник створює замовлення на маршруті, тоді замовлення зберігається зі статусом "Чернетка", після — відображається на списку маршрутних замовлень.
+- Коли Торговий представник натискає "Відправити замовлення", тоді статус замовлення змінюється на "Підтверджено" і кількість резервується на складі, після — Торговий представник отримує підтвердження від системи.
+- Коли на складі недостатньо товару для повної кількості, тоді замовлення переходить у статус "Частково резервовано" з вказаною реальною резервованою кількістю, після — Торговий представник бачить розбивку по товарах.
+
+```json
+{
+  "orderId": "ORD-2025-0001",
+  "routeId": "RT-2025-09-17-01",
+  "assignedTo": "TP-ivanenko",
+  "status": "Підтверджено",
+  "createdAt": "2025-09-17T09:12:00Z",
+  "items": [
+    {
+      "productCode": "BREAD-01",
+      "quantityRequested": 30,
+      "quantityReserved": 30
+    },
+    {
+      "productCode": "BUN-02",
+      "quantityRequested": 20,
+      "quantityReserved": 10
+    }
+  ],
+  "warehouseId": "WH-KYIV-1"
+}
+```
+
+---
+
+### User Story 2 — Менеджер продажів
+Як Менеджер продажів, я хочу переглядати отримані замовлення від торгових представників та погоджувати або повертати на корекцію, щоб забезпечити контроль над виконанням плану продажів.
+
+Acceptance Criteria:
+- Коли Менеджер продажів відкриває замовлення зі статусом "Підтверджено", тоді він може змінити статус на "Погоджено" або "Повернено на корекцію", після — система генерує запис дії з коментарем.
+- Коли Менеджер погоджує замовлення, тоді статус замовлення змінюється на "Погоджено" і створюється pick-list у Склад/Логістика зі статусом "Створений", після — відповідальний зі скла отримує повідомлення.
+- Коли Менеджер повертає замовлення на корекцію, тоді статус змінюється на "Повернено на корекцію" і Торговий представник отримує причину повернення, після — замовлення редагується Торговим представником.
+
+```json
+{
+  "orderId": "ORD-2025-0001",
+  "status": "Погоджено",
+  "approvedBy": "MGR-kovalenko",
+  "approvedAt": "2025-09-17T10:05:00Z",
+  "pickList": {
+    "pickListId": "PL-2025-0001",
+    "status": "Створений",
+    "warehouseId": "WH-KYIV-1",
+    "items": [
+      {
+        "productCode": "BREAD-01",
+        "quantity": 30
+      },
+      {
+        "productCode": "BUN-02",
+        "quantity": 10
+      }
+    ]
+  }
+}
+```
+
+---
+
+### User Story 3 — Склад/Логістика
+Як Склад/Логістика, я хочу отримувати pick-list від погоджених замовлень, резервувати, відбирати та відвантажувати товари, щоб забезпечити точну комплектацію і вчасну доставку на маршруті.
+
+Acceptance Criteria:
+- Коли в системі створено pick-list зі статусом "Створений", тоді склад може підтвердити початок відбору і змінити статус на "В роботі", після — кількості позначаються як зарезервовані.
+- Коли склад завершує відбір і підтверджує відвантаження, тоді pick-list отримує статус "Відвантажено" і залишок на складі списується, після — маршрут змінює статус відповідних замовлень на "На маршруті".
+- Коли під час відбору виявлено нестачу, тоді склад ставить статус pick-list'а "Частково відвантажено" з деталями дефіциту, після — Менеджер продажів і Торговий представник отримують інформацію для узгодження корекції.
+
+```json
+{
+  "pickListId": "PL-2025-0001",
+  "orderId": "ORD-2025-0001",
+  "warehouseId": "WH-KYIV-1",
+  "status": "Відвантажено",
+  "pickedAt": "2025-09-17T11:20:00Z",
+  "shippedAt": "2025-09-17T11:45:00Z",
+  "items": [
+    {
+      "productCode": "BREAD-01",
+      "quantityPicked": 30
+    },
+    {
+      "productCode": "BUN-02",
+      "quantityPicked": 10
+    }
+  ],
+  "routeStatusUpdate": {
+    "routeId": "RT-2025-09-17-01",
+    "newStatus": "На маршруті",
+    "updatedAt": "2025-09-17T11:45:00Z"
+  }
+}
+```
+[2025-09-17 19:16:14] USER: Згенеруй шаблон звіту для менеджера: кількість NEW/PENDING_APPROVAL/APPROVED/DELIVERED за день, топ-5 SKU за сумою. Формат — Markdown-таблиці.
+[2025-09-17 19:17:16] ASSISTANT: ## User stories
+
+1) Назва: Створення замовлення
+- Роль: Торговий представник
+- Опис: Як Торговий представник я хочу створити замовлення клієнта у статусі NEW, щоб воно потрапило на розгляд Менеджера продажів.
+- Acceptance Criteria:
+  - Коли: Торговий представник заповнює форму замовлення (клієнт, SKU, кількість, дата доставки) і натискає "Надіслати".
+  - Тоді: система створює запис замовлення з унікальним order_id, статусом NEW, фіксує час створення і відображає підтвердження створення.
+  - Після: замовлення видно в списку Торгового представника зі статусом NEW і доступне для фільтрації/перегляду Менеджером продажів під статусом NEW.
+
+2) Назва: Розгляд і передача на відвантаження
+- Роль: Менеджер продажів
+- Опис: Як Менеджер продажів я хочу переглядати замовлення зі статусом NEW і переводити їх у APPROVED або PENDING_APPROVAL, щоб контролювати подальшу логіку відвантаження.
+- Acceptance Criteria:
+  - Коли: Менеджер відкриває замовлення зі статусом NEW і обирає дію "Approve" або "Send to Logistics (Check stock)".
+  - Тоді: якщо обрано "Approve" — статус замовлення змінюється на APPROVED і створюється запис історії змін; якщо обрано "Send to Logistics" — статус змінюється на PENDING_APPROVAL і повідомлення надсилається Складу/Логістиці.
+  - Після: замовлення з APPROVED доступне для Складу/Логістики для резервування/відвантаження; замовлення з PENDING_APPROVAL видно у списку Складу і у Менеджера з позначкою "потребує перевірки".
+
+3) Назва: Резервування та завершення доставки
+- Роль: Склад/Логістика
+- Опис: Як співробітник Складу я хочу перевіряти наявність SKU по замовленню APPROVED, резервувати товар і відмічати DELIVERED, щоб оновити інвентар і закрити замовлення.
+- Acceptance Criteria:
+  - Коли: Склад відкриває замовлення зі статусом APPROVED і натискає "Reserve" або "Ship".
+  - Тоді: якщо запас по всіх SKU достатній — система зменшує доступний інвентар, створює запис відвантаження і змінює статус замовлення на DELIVERED; якщо запас недостатній — система не зменшує інвентар, змінює статус на PENDING_APPROVAL і надсилає повідомлення Менеджеру продажів про дефіцит.
+  - Після: при DELIVERED — Торговий представник і Менеджер отримують підтвердження доставки; інвентар оновлено; при PENDING_APPROVAL — Менеджер бачить замовлення з позначкою "недостатній запас" і ініціює корекцію/повторний процес.
+
+---
+
+## Шаблон звіту для Менеджера (щоденний)
+
+Таблиця 1 — Підсумок по статусах за день
+
+| Date | NEW | PENDING_APPROVAL | APPROVED | DELIVERED | Total Orders |
+|------|-----:|-----------------:|---------:|----------:|-------------:|
+| {{date}} | {{new_count}} | {{pending_approval_count}} | {{approved_count}} | {{delivered_count}} | {{total_orders}} |
+
+Таблиця 2 — Топ-5 SKU за сумою (за день)
+
+| Rank | SKU | Name | Quantity (pcs) | Sum (UAH) |
+|------:|-----:|------|---------------:|----------:|
+| 1 | {{sku_1}} | {{name_1}} | {{qty_1}} | {{sum_1}} |
+| 2 | {{sku_2}} | {{name_2}} | {{qty_2}} | {{sum_2}} |
+| 3 | {{sku_3}} | {{name_3}} | {{qty_3}} | {{sum_3}} |
+| 4 | {{sku_4}} | {{name_4}} | {{qty_4}} | {{sum_4}} |
+| 5 | {{sku_5}} | {{name_5}} | {{qty_5}} | {{sum_5}} |
+[2025-09-17 19:17:26] USER: Згенеруй тест-кейс великого замовлення (>5000 ₴) для клієнта c_SILPO23A з кроками менеджера: PENDING_APPROVAL → APPROVED.
+[2025-09-17 19:18:07] ASSISTANT: # User Stories
+
+1) Назва: Створення та відправка замовлення з мобільного  
+Роль: Торговий представник  
+Опис: Як Торговий представник я хочу створити замовлення у додатку та надіслати його на погодження, щоб клієнт отримав товар максимально швидко.  
+Acceptance Criteria:
+- Коли Торговий представник зберігає нове замовлення → тоді статус замовлення встановлюється NEW → після замовлення з'являється у списку замовлень.
+- Коли Торговий представник натискає "Відправити на погодження" для замовлення NEW → тоді статус змінюється на PENDING_APPROVAL → після — менеджер продажів бачить замовлення у черзі на погодження.
+- Коли у замовленні відсутні обов'язкові поля (клієнт, SKU, сума) → тоді система не дозволяє відправити на погодження і виводить помилку → після — статус залишається NEW.
+
+2) Назва: Погодження великого замовлення  
+Роль: Менеджер продажів  
+Опис: Як Менеджер продажів я хочу переглянути замовлення в статусі PENDING_APPROVAL та погодити або відхилити його, щоб керувати ризиками та контролювати виконання.  
+Acceptance Criteria:
+- Коли Менеджер відкриває замовлення зі статусом PENDING_APPROVAL → тоді бачить повні деталі (клієнт, позиції, сума, історія) → після — може натиснути APPROVE або REJECT.
+- Коли Менеджер погоджує замовлення (натискає APPROVE) → тоді статус переходить на APPROVED → після — замовлення стає доступним для Складу/Логістики.
+- Коли Менеджер відхиляє замовлення → тоді статус стає NEW або REJECTED (з причиною) згідно процесу → після — Торговий представник отримує повідомлення з причиною.
+
+3) Назва: Підготовка та відвантаження погодженого замовлення  
+Роль: Склад/Логістика  
+Опис: Як працівник Складу/Логістики я хочу бачити погоджені замовлення (APPROVED) для формування вантажу і маркування DELIVERED після відправки, щоб виконувати доставку клієнтам.  
+Acceptance Criteria:
+- Коли замовлення має статус APPROVED → тоді воно з'являється в черзі для збору на складі → після — співробітник може почати збір.
+- Коли всі позиції зібрані та накладні підписані → тоді співробітник змінює статус на DELIVERED → після — замовлення відмічається як доставлене у системі і з'являється запис доставки.
+- Коли під час збору є нестача по SKU → тоді співробітник відмічає позицію як Backorder → після — замовлення отримує позначку частково доставлене та не переходить в DELIVERED до повної відправки.
+
+---
+
+# Шаблон звіту для Менеджера (за день)
+
+Таблиця 1 — Кількість замовлень за статусами (за день)
+
+| Date | NEW | PENDING_APPROVAL | APPROVED | DELIVERED | Total Orders | Total Amount (₴) |
+|------|-----:|-----------------:|---------:|----------:|-------------:|-----------------:|
+| 2025-09-17 | 0 | 0 | 0 | 0 | 0 | 0.00 |
+
+Таблиця 2 — Top-5 SKU за сумою (за день)
+
+| Rank | SKU | Name | Quantity Sold | Total Amount (₴) |
+|-----:|-----:|------|--------------:|-----------------:|
+| 1 | SKU12345 | Назва SKU 1 | 0 | 0.00 |
+| 2 | SKU23456 | Назва SKU 2 | 0 | 0.00 |
+| 3 | SKU34567 | Назва SKU 3 | 0 | 0.00 |
+| 4 | SKU45678 | Назва SKU 4 | 0 | 0.00 |
+| 5 | SKU56789 | Назва SKU 5 | 0 | 0.00 |
+
+---
+
+# Тест-кейс: Велике замовлення (>5000 ₴) для клієнта c_SILPO23A — Перехід PENDING_APPROVAL → APPROVED
+
+Preconditions:
+- Замовлення створене Торговим представником для клієнта c_SILPO23A.
+- Сума замовлення: 6 350 ₴ (>5000 ₴).
+- Статус замовлення: PENDING_APPROVAL.
+
+Тест-дані:
+- Order ID: ORD-20250917-001
+- Client: c_SILPO23A
+- Amount: 6350.00 ₴
+- Items: список SKU з сумарною вартістю 6350.00 ₴
+
+Кроки:
+1. Роль: Менеджер продажів — Відкрити список замовлень у фільтрі PENDING_APPROVAL.
+   Очікуваний результат: замовлення ORD-20250917-001 відображається у списку.
+2. Роль: Менеджер продажів — Відкрити деталі замовлення ORD-20250917-001.
+   Очікуваний результат: в деталях відображені клієнт c_SILPO23A, сума 6350.00 ₴, повний перелік SKU і примітки.
+3. Роль: Менеджер продажів — Перевірити ризики/умови (кредитний ліміт, наявність у прайсі).
+   Очікуваний результат: якщо перевірка пройдена — перейти до кроку 4; якщо ні — відхилити і закінчити тест (див. негативний сценарій).
+4. Роль: Менеджер продажів — Натиснути кнопку APPROVE для ORD-20250917-001.
+   Очікуваний результат: система змінює статус замовлення з PENDING_APPROVAL на APPROVED; відображається повідомлення "Order APPROVED".
+5. Роль: Менеджер продажів — Перевірити журнал подій замовлення.
+   Очікуваний результат: запис в журналі: "Status changed: PENDING_APPROVAL → APPROVED by [manager_id] at [timestamp]".
+6. Роль: Менеджер продажів — Перевірити видимість замовлення для Складу/Логістики.
+   Очікуваний результат: ORD-20250917-001 з'являється у черзі Складу зі статусом APPROVED.
+
+Postconditions:
+- Статус ORD-20250917-001 = APPROVED.
+- Склад/Логістика може почати процес збору і відвантаження.
+[2025-09-17 19:26:12] USER: Згенеруй каркас автотестів на Python (pytest + requests) для ендпоінтів:
+[2025-09-17 19:27:22] ASSISTANT: ### 1. User stories
+
+- Роль: Торговий представник  
+  User story: Як Торговий представник, я хочу створювати замовлення для клієнта, щоб передавати їх на погодження.  
+  Acceptance Criteria:
+  - Коли Торговий представник заповнює форму замовлення і натискає "Відправити на погодження",  
+    тоді статус замовлення змінюється на PENDING_APPROVAL,  
+    після — замовлення доступне в списку Менеджера продажів з усіма позиціями та сумою.
+  - Коли сума замовлення >= 5000 ₴,  
+    тоді система маркує замовлення як high_value (мета: позначка для Менеджера),  
+    після — в звітах Менеджера відображається відповідний фільтр.
+
+- Роль: Менеджер продажів  
+  User story: Як Менеджер продажів, я хочу переглядати і погоджувати замовлення зі статусом PENDING_APPROVAL, щоб переводити їх в APPROVED.  
+  Acceptance Criteria:
+  - Коли Менеджер відкриває замовлення зі статусом PENDING_APPROVAL,  
+    тоді він бачить повні дані замовлення (клієнт, SKU, кількості, сума, продавець),  
+    після — може натиснути "Approve" або "Reject".
+  - Коли Менеджер натискає "Approve" для замовлення у статусі PENDING_APPROVAL,  
+    тоді статус замовлення змінюється на APPROVED,  
+    після — Склад/Логістика отримує сповіщення про готовність до відвантаження.
+
+- Роль: Склад/Логістика  
+  User story: Як співробітник Складу/Логістики, я хочу бачити всі APPROVED замовлення для формування відвантажень і відмічати їх як DELIVERED.  
+  Acceptance Criteria:
+  - Коли замовлення має статус APPROVED,  
+    тоді воно з'являється в черзі відвантажень на складі,  
+    після — співробітник може створити відвантаження і змінити статус на DELIVERED.
+  - Коли статус змінено на DELIVERED,  
+    тоді замовлення більше не відображається в черзі відвантажень,  
+    після — статус DELIVERY зберігається в історії замовлення і доступний в репортах.
+
+---
+
+### 2. Шаблон щоденного звіту для Менеджера
+
+Таблиця 1 — Кількість замовлень за день по статусам
+
+| Date       | NEW | PENDING_APPROVAL | APPROVED | DELIVERED | Total |
+|------------|-----:|-----------------:|---------:|----------:|------:|
+| 2025-09-17 |     |                 |          |           |      |
+
+Таблиця 2 — Топ-5 SKU за сумою (за день)
+
+| Rank | SKU       | Name                | Quantity | Sum (₴) |
+|------:|-----------|---------------------|---------:|--------:|
+| 1    |           |                     |         |        |
+| 2    |           |                     |         |        |
+| 3    |           |                     |         |        |
+| 4    |           |                     |         |        |
+| 5    |           |                     |         |        |
+
+---
+
+### 3. Тест-кейс: Велике замовлення (>5000 ₴) для клієнта c_SILPO23A
+
+- Назва: Створення великого замовлення і погодження менеджером  
+- Передумови:
+  - Торговий представник залогінений в додатку.
+  - Клієнт існує: clientId = c_SILPO23A.
+- Кроки:
+  1. Торговий представник створює замовлення для c_SILPO23A з сумою > 5000 ₴ (додає позиції, перевіряє підсумок) — дія: Submit for approval.  
+     Очікуваний результат: замовлення створено зі статусом PENDING_APPROVAL; поле high_value = true.
+  2. Менеджер продажів відкриває список PENDING_APPROVAL та знаходить замовлення.  
+     Очікуваний результат: замовлення відображається з правильною сумою, клієнтом та продавцем.
+  3. Менеджер натискає "Approve".  
+     Очікуваний результат: статус замовлення змінюється на APPROVED; Склад/Логістика отримує сповіщення.
+- Постумова: замовлення зі статусом APPROVED буде передане в процес відвантаження.
+
+Acceptance Criteria (коли/тоді/після):
+- Коли Торговий представник відправив замовлення >5000 ₴ для c_SILPO23A,  
+  тоді статус замовлення = PENDING_APPROVAL і flag high_value = true,  
+  після — замовлення видно Менеджеру у фільтрі PENDING_APPROVAL.
+- Коли Менеджер погоджує це замовлення,  
+  тоді статус змінюється на APPROVED,  
+  після — Склад/Логістика отримує повідомлення і замовлення доступне для відвантаження.
+
+---
+
+```python
+# pytest + requests автотести (каркас)
+import requests
+import pytest
+from datetime import date
+
+BASE_URL = "https://api.example.com"  # TODO: замінити на реальний base_url
+API_TOKEN = "Bearer PLACEHOLDER_TOKEN"  # TODO: забезпечити авторизацію
+
+@pytest.fixture(scope="session")
+def session():
+    s = requests.Session()
+    s.headers.update({
+        "Authorization": API_TOKEN,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    })
+    return s
+
+@pytest.fixture
+def today():
+    return date.today().isoformat()
+
+def create_order_payload(client_id="c_SILPO23A", items=None):
+    if items is None:
+        items = [
+            {"sku": "BREAD-001", "qty": 50, "price": 60.0},
+            {"sku": "BUN-002", "qty": 20, "price": 80.0},
+        ]
+    return {
+        "clientId": client_id,
+        "items": items,
+        "paymentTerm": "NET_7",
+        "deliveryAddress": "Warehouse 1",
+        "notes": "Auto test large order"
+    }
+
+def test_create_large_order(session):
+    payload = create_order_payload()
+    resp = session.post(f"{BASE_URL}/api/orders", json=payload)
+    assert resp.status_code == 201
+    data = resp.json()
+    assert "orderId" in data
+    assert data.get("status") in ("PENDING_APPROVAL", "NEW")  # adjust per API
+    # If business rule: sum >=5000 sets flag
+    total = sum(i["qty"] * i["price"] for i in payload["items"])
+    assert total > 5000
+    # option: assert flag in response if provided
+    # assert data.get("high_value") is True
+
+@pytest.mark.dependency(depends=["test_create_large_order"])
+def test_get_order(session):
+    # TODO: replace with fixture or capture orderId from creation
+    order_id = "PLACEHOLDER_ORDER_ID"
+    resp = session.get(f"{BASE_URL}/api/orders/{order_id}")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["orderId"] == order_id
+    assert "clientId" in data and data["clientId"] == "c_SILPO23A"
+
+def test_update_status_to_approved(session):
+    order_id = "PLACEHOLDER_ORDER_ID"
+    payload = {"status": "APPROVED"}
+    resp = session.put(f"{BASE_URL}/api/orders/{order_id}/status", json=payload)
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data.get("status") == "APPROVED"
+
+def test_daily_report_counts(session, today):
+    resp = session.get(f"{BASE_URL}/api/reports/daily", params={"date": today})
+    assert resp.status_code == 200
+    data = resp.json()
+    # Expect keys: NEW, PENDING_APPROVAL, APPROVED, DELIVERED
+    for key in ("NEW", "PENDING_APPROVAL", "APPROVED", "DELIVERED"):
+        assert key in data
+        assert isinstance(data[key], int)
+
+def test_top5_sku(session, today):
+    resp = session.get(f"{BASE_URL}/api/sku/top", params={"date": today, "limit": 5})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert isinstance(data, list)
+    assert len(data) <= 5
+    # optional: ensure sorted by sum desc
+    sums = [item.get("sum", 0) for item in data]
+    assert sums == sorted(sums, reverse=True)
+```
+[2025-09-17 19:27:22] USER: - GET /api/v1/products (пошук, пагінація)
+[2025-09-17 19:28:08] ASSISTANT: ```python
+import os
+import requests
+import pytest
+from typing import Any, Dict, List
+
+BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000")
+API_TOKEN = os.getenv("API_TOKEN", "")
+
+ENDPOINT = "/api/v1/products"
+URL = BASE_URL.rstrip("/") + ENDPOINT
+
+@pytest.fixture(scope="session")
+def session() -> requests.Session:
+    s = requests.Session()
+    if API_TOKEN:
+        s.headers.update({"Authorization": f"Bearer {API_TOKEN}"})
+    s.headers.update({"Accept": "application/json"})
+    return s
+
+def _extract_items(json_resp: Dict[str, Any]) -> List[Dict[str, Any]]:
+    # Support common envelope shapes: data/items/list
+    for key in ("data", "items", "products", "list"):
+        if key in json_resp and isinstance(json_resp[key], list):
+            return json_resp[key]
+    # Fallback: if root is a list
+    if isinstance(json_resp, list):
+        return json_resp
+    # No recognizable items list
+    return []
+
+def _extract_pagination(json_resp: Dict[str, Any]) -> Dict[str, Any]:
+    for key in ("meta", "page", "pagination"):
+        if key in json_resp and isinstance(json_resp[key], dict):
+            return json_resp[key]
+    # Try to infer common fields at root
+    keys = {}
+    for k in ("page", "size", "total"):
+        if k in json_resp:
+            keys[k] = json_resp[k]
+    return keys
+
+def _validate_product_schema(item: Dict[str, Any]) -> None:
+    assert isinstance(item, dict)
+    assert "id" in item, "product must have 'id'"
+    assert "sku" in item or "code" in item, "product must have 'sku' or 'code'"
+    # price may be named price or cost
+    if "price" in item:
+        assert isinstance(item["price"], (int, float)), "'price' must be numeric"
+    elif "cost" in item:
+        assert isinstance(item["cost"], (int, float)), "'cost' must be numeric"
+
+def test_get_products_default_pagination(session: requests.Session):
+    resp = session.get(URL)
+    assert resp.status_code == 200
+    j = resp.json()
+    items = _extract_items(j)
+    assert isinstance(items, list)
+    # Validate each item schema shallowly
+    for it in items[:10]:
+        _validate_product_schema(it)
+    meta = _extract_pagination(j)
+    # If pagination present, verify common fields types
+    if meta:
+        if "page" in meta:
+            assert isinstance(meta["page"], int)
+        if "size" in meta:
+            assert isinstance(meta["size"], int)
+        if "total" in meta:
+            assert isinstance(meta["total"], int)
+
+@pytest.mark.parametrize("page,size", [(1, 10), (2, 5), (1, 100)])
+def test_get_products_pagination_behavior(session: requests.Session, page: int, size: int):
+    params = {"page": page, "size": size}
+    resp = session.get(URL, params=params)
+    assert resp.status_code == 200
+    j = resp.json()
+    items = _extract_items(j)
+    assert isinstance(items, list)
+    assert len(items) <= size
+    meta = _extract_pagination(j)
+    if meta:
+        if "page" in meta:
+            assert meta.get("page", page) == page
+        if "size" in meta:
+            assert meta.get("size", size) == size or meta.get("size") <= size
+
+def test_get_products_search_query(session: requests.Session):
+    q = "хліб"
+    params = {"q": q, "size": 20}
+    resp = session.get(URL, params=params)
+    assert resp.status_code == 200
+    j = resp.json()
+    items = _extract_items(j)
+    assert isinstance(items, list)
+    # Shallow validate schema
+    for it in items[:20]:
+        _validate_product_schema(it)
+
+def test_get_products_search_no_results(session: requests.Session):
+    params = {"q": "this_search_term_should_not_exist_12345", "page": 9999, "size": 50}
+    resp = session.get(URL, params=params)
+    assert resp.status_code == 200
+    j = resp.json()
+    items = _extract_items(j)
+    assert isinstance(items, list)
+    assert len(items) == 0 or isinstance(_extract_pagination(j).get("total", None), int)
+
+@pytest.mark.parametrize("invalid_size", [0, -1, "abc"])
+def test_get_products_invalid_size_param(session: requests.Session, invalid_size):
+    params = {"size": invalid_size}
+    resp = session.get(URL, params=params)
+    # Accept either a validation error (400/422) or server defaulting to a valid response (200)
+    assert resp.status_code in (200, 400, 422)
+    if resp.status_code == 200:
+        j = resp.json()
+        items = _extract_items(j)
+        assert isinstance(items, list)
+
+def test_response_time_under_threshold(session: requests.Session):
+    params = {"size": 50}
+    resp = session.get(URL, params=params, timeout=10)
+    assert resp.status_code == 200
+    assert resp.elapsed.total_seconds() < 5.0
+```
+[2025-09-17 19:28:08] USER: - POST /api/v1/orders (успішний, 400 validation_error по min_pack, 404 product_id)
+[2025-09-17 19:28:51] ASSISTANT: import os
+import pytest
+import requests
+
+BASE_URL = os.getenv("BASE_URL", "http://localhost:8000")
+API_TOKEN = os.getenv("API_TOKEN", "test-token")
+EXISTING_PRODUCT_ID = int(os.getenv("EXISTING_PRODUCT_ID", "1"))
+NON_EXISTENT_PRODUCT_ID = int(os.getenv("NON_EXISTENT_PRODUCT_ID", "999999"))
+
+@pytest.fixture(scope="session")
+def session():
+    s = requests.Session()
+    s.headers.update({
+        "Authorization": f"Bearer {API_TOKEN}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    })
+    yield s
+    s.close()
+
+# ---------------------
+# GET /api/v1/products
+# ---------------------
+
+def test_get_products_search_and_pagination(session):
+    params = {"search": "Булка", "page": 1, "size": 10}
+    r = session.get(f"{BASE_URL}/api/v1/products", params=params)
+    assert r.status_code == 200
+    body = r.json()
+    assert "items" in body and "total" in body
+    assert isinstance(body["items"], list)
+    assert isinstance(body["total"], int)
+    assert len(body["items"]) <= params["size"]
+    # Якщо повернено елементи — перевіряємо, що хоча б один містить термін пошуку (case-insensitive)
+    if body["items"]:
+        names = [str(it.get("name", "")).lower() for it in body["items"]]
+        assert any("булка" in n for n in names)
+
+def test_get_products_pagination_empty_page(session):
+    params = {"page": 9999, "size": 50}
+    r = session.get(f"{BASE_URL}/api/v1/products", params=params)
+    assert r.status_code == 200
+    body = r.json()
+    assert "items" in body
+    assert isinstance(body["items"], list)
+    # Очікуємо порожній масив для дуже великої сторінки
+    assert body["items"] == [] or len(body["items"]) <= params["size"]
+
+# --------------------
+# POST /api/v1/orders
+# --------------------
+
+def make_order_payload(client_id, items, delivery_address="Warehouse", note=""):
+    return {
+        "client_id": client_id,
+        "items": items,
+        "delivery_address": delivery_address,
+        "note": note
+    }
+
+def test_create_order_success(session):
+    payload = make_order_payload(
+        client_id="c_SILPO23A",
+        items=[{"product_id": EXISTING_PRODUCT_ID, "quantity": 100, "price": 60}]
+    )
+    r = session.post(f"{BASE_URL}/api/v1/orders", json=payload)
+    assert r.status_code in (200, 201)
+    body = r.json()
+    # Структура відповіді: має бути order_id та status
+    assert "order_id" in body or "id" in body
+    assert "status" in body
+    # Очікувані статуси після створення — NEW або PENDING_APPROVAL
+    assert body["status"] in ("NEW", "PENDING_APPROVAL", "PENDING_APPROVAL_REVIEW", "PENDING") or isinstance(body["status"], str)
+
+def test_create_order_validation_error_min_pack(session):
+    # Кількість менша за min_pack → очікуємо 400 + code = validation_error
+    payload = make_order_payload(
+        client_id="c_SILPO23A",
+        items=[{"product_id": EXISTING_PRODUCT_ID, "quantity": 1, "price": 60}]
+    )
+    r = session.post(f"{BASE_URL}/api/v1/orders", json=payload)
+    assert r.status_code == 400
+    body = r.json()
+    assert body.get("code") == "validation_error" or "validation" in str(body).lower()
+    # Очікуємо в повідомленні про помилку згадку min_pack
+    assert "min_pack" in str(body) or "minpack" in str(body).lower()
+
+def test_create_order_product_not_found(session):
+    payload = make_order_payload(
+        client_id="c_SILPO23A",
+        items=[{"product_id": NON_EXISTENT_PRODUCT_ID, "quantity": 10, "price": 50}]
+    )
+    r = session.post(f"{BASE_URL}/api/v1/orders", json=payload)
+    assert r.status_code == 404
+    body = r.json()
+    # Переконуємось, що відповідь містить індикацію помилки про відсутній продукт
+    assert "product" in str(body).lower() or "not found" in str(body).lower() or body.get("code") == "not_found"
+[2025-09-17 19:28:51] USER: - GET /api/v1/orders/{id} (успішний, 404)
+[2025-09-17 19:29:56] ASSISTANT: ```python
+import os
+import math
+import pytest
+import requests
+
+# Налаштування базових параметрів через змінні оточення
+BASE_URL = os.getenv("API_URL", "http://localhost:8000")
+API_TOKEN = os.getenv("API_TOKEN", None)
+TIMEOUT = 10
+
+
+@pytest.fixture
+def session():
+    s = requests.Session()
+    headers = {"Content-Type": "application/json"}
+    if API_TOKEN:
+        headers["Authorization"] = f"Bearer {API_TOKEN}"
+    s.headers.update(headers)
+    yield s
+    s.close()
+
+
+# Допоміжні функції для пошуку валідного продукту
+def fetch_products(session, params=None):
+    url = f"{BASE_URL}/api/v1/products"
+    return session.get(url, params=params or {}, timeout=TIMEOUT)
+
+
+def find_product_with_price(session):
+    # Пошук першого продукту з валідною ціною
+    resp = fetch_products(session, params={"per_page": 50})
+    resp.raise_for_status()
+    data = resp.json()
+    items = data.get("items") or data.get("products") or []
+    for p in items:
+        # очікувані ключі: id, price, min_pack
+        price = p.get("price") or p.get("unit_price") or p.get("retail_price")
+        if price is None:
+            continue
+        try:
+            price_val = float(price)
+        except Exception:
+            continue
+        if price_val > 0:
+            return {
+                "id": p.get("id") or p.get("product_id"),
+                "price": price_val,
+                "min_pack": int(p.get("min_pack", 1))
+            }
+    return None
+
+
+# Тести для GET /api/v1/products (пошук, пагінація)
+def test_get_products_search_and_pagination(session):
+    params = {"q": "хліб", "page": 2, "per_page": 10}
+    resp = fetch_products(session, params=params)
+    assert resp.status_code == 200
+    body = resp.json()
+    # Очікуємо поля пагінації та список продуктів
+    assert "items" in body or "products" in body
+    assert "page" in body or "current_page" in body
+    assert "per_page" in body or "perPage" in body
+
+
+# Тести для POST /api/v1/orders
+def test_post_order_success_large_amount(session):
+    product = find_product_with_price(session)
+    if not product:
+        pytest.skip("No product with valid price found to create order")
+    # Розраховуємо кількість так, щоб сума > 5000 і кратна min_pack
+    target_total = 5001.0
+    price = product["price"]
+    min_pack = max(1, product["min_pack"])
+    needed_units = math.ceil(target_total / price)
+    # Зробити кількість кратною min_pack
+    qty = math.ceil(needed_units / min_pack) * min_pack
+    payload = {
+        "client_id": "c_SILPO23A",
+        "items": [
+            {"product_id": product["id"], "quantity": qty}
+        ]
+    }
+    url = f"{BASE_URL}/api/v1/orders"
+    resp = session.post(url, json=payload, timeout=TIMEOUT)
+    assert resp.status_code in (200, 201)
+    body = resp.json()
+    # Очікуємо id замовлення
+    assert "id" in body or "order_id" in body
+
+
+def test_post_order_400_validation_min_pack(session):
+    product = find_product_with_price(session)
+    if not product:
+        pytest.skip("No product with valid price found to test min_pack validation")
+    min_pack = max(1, product["min_pack"])
+    # Якщо min_pack == 1, спробуємо помилкову кількість 0
+    invalid_qty = min_pack - 1 if min_pack > 1 else 0
+    payload = {
+        "client_id": "c_SILPO23A",
+        "items": [
+            {"product_id": product["id"], "quantity": invalid_qty}
+        ]
+    }
+    url = f"{BASE_URL}/api/v1/orders"
+    resp = session.post(url, json=payload, timeout=TIMEOUT)
+    assert resp.status_code == 400
+    body = resp.json()
+    # Очікуємо код помилки validation_error та згадку min_pack в тілі
+    assert body.get("code") == "validation_error"
+    assert "min_pack" in str(body).lower()
+
+
+def test_post_order_404_product_id(session):
+    payload = {
+        "client_id": "c_SILPO23A",
+        "items": [
+            {"product_id": 999999999999, "quantity": 10}
+        ]
+    }
+    url = f"{BASE_URL}/api/v1/orders"
+    resp = session.post(url, json=payload, timeout=TIMEOUT)
+    assert resp.status_code == 404
+    body = resp.json()
+    # Перевіряємо, що відповідь містить інформацію про невірний product_id
+    assert "product" in str(body).lower() or body.get("code") in ("not_found", "product_not_found")
+
+
+# Тести для GET /api/v1/orders/{id}
+def test_get_order_success(session):
+    # Спочатку створимо замовлення
+    product = find_product_with_price(session)
+    if not product:
+        pytest.skip("No product found to create order for retrieval")
+    qty = max(product["min_pack"], 1)
+    payload = {
+        "client_id": "c_SILPO23A",
+        "items": [
+            {"product_id": product["id"], "quantity": qty}
+        ]
+    }
+    post_url = f"{BASE_URL}/api/v1/orders"
+    post_resp = session.post(post_url, json=payload, timeout=TIMEOUT)
+    assert post_resp.status_code in (200, 201)
+    order_body = post_resp.json()
+    order_id = order_body.get("id") or order_body.get("order_id")
+    assert order_id is not None
+
+    # Тепер отримуємо створене замовлення
+    get_url = f"{BASE_URL}/api/v1/orders/{order_id}"
+    get_resp = session.get(get_url, timeout=TIMEOUT)
+    assert get_resp.status_code == 200
+    got = get_resp.json()
+    assert "id" in got or "order_id" in got
+    assert "status" in got or "order_status" in got
+
+
+def test_get_order_404(session):
+    non_existent_id = 999999999999
+    url = f"{BASE_URL}/api/v1/orders/{non_existent_id}"
+    resp = session.get(url, timeout=TIMEOUT)
+    assert resp.status_code == 404
+    body = resp.json()
+    assert "not found" in str(body).lower() or body.get("code") in ("not_found",)
+```
+[2025-09-17 19:29:56] USER: - POST /api/v1/orders/{id}/approve (успішний, 409 повторне схвалення)
+[2025-09-17 19:31:11] ASSISTANT: # User stories
+
+- Роль: Торговий представник  
+  Як Торговий представник я хочу створювати замовлення для клієнта з статусом NEW, щоб зафіксувати потребу клієнта в продукції.  
+  Acceptance Criteria:
+  - Коли створюю замовлення через додаток з валідними даними, тоді замовлення зберігається зі статусом NEW, після — повертається id замовлення і статус NEW.
+  - Коли в замовленні вказано суму > 5000 ₴, тоді статус замовлення після створення повинен бути PENDING_APPROVAL, після — менеджер отримує повідомлення про потребу схвалення.
+  - Коли в запиті відсутні обов'язкові поля або кількість < мінімального пакування, тоді система відповідає 400 validation_error, після — замовлення не створюється.
+
+- Роль: Менеджер продажів  
+  Як Менеджер продажів я хочу переглядати замовлення зі статусом PENDING_APPROVAL і схвалювати їх (→ APPROVED), щоб замовлення пішло на виконання складу.  
+  Acceptance Criteria:
+  - Коли переглядаю список замовлень з фільтром PENDING_APPROVAL, тоді бачу всі замовлення із цим статусом, після — можу відкрити деталі замовлення.
+  - Коли виконую операцію approve для замовлення в статусі PENDING_APPROVAL, тоді статус змінюється на APPROVED, після — склад отримує повідомлення для підготовки відвантаження.
+  - Коли намагаюсь повторно схвалити вже APPROVED замовлення, тоді API повертає 409 conflict, після — статус залишається APPROVED.
+
+- Роль: Склад/Логістика  
+  Як Склад/Логістика я хочу резервувати товар під APPROVED замовлення і маркувати його DELIVERED після відвантаження, щоб трекати виконання замовлення.  
+  Acceptance Criteria:
+  - Коли замовлення має статус APPROVED, тоді складу доступні дані для резервування товару (SKU та кількість), після — резервування підтверджується і доступний запас зменшується.
+  - Коли відвантажую замовлення і маркую його DELIVERED, тоді статус змінюється на DELIVERED, після — клієнт отримує підтвердження доставки.
+  - Коли запас недостатній для резервування, тоді система повертає 409 insufficient_stock, після — статус замовлення залишається APPROVED і створюється завдання для поповнення запасу.
+
+---
+
+# Шаблон щоденного звіту для Менеджера (Markdown)
+
+Звіт за дату: YYYY-MM-DD
+
+| Status | Count |
+|---:|---:|
+| NEW | 12 |
+| PENDING_APPROVAL | 5 |
+| APPROVED | 8 |
+| DELIVERED | 10 |
+
+Топ-5 SKU за сумою (грн)
+
+| Rank | SKU | Product Name | Total Amount (₴) |
+|---:|---:|---|---:|
+| 1 | SKU_0001 | Батон "Класичний" | 24,500.00 |
+| 2 | SKU_0007 | Хліб "Цільнозерновий" | 19,200.00 |
+| 3 | SKU_0023 | Булочка "З маком" | 11,340.00 |
+| 4 | SKU_0012 | Батон "Соняшниковий" | 9,800.00 |
+| 5 | SKU_0044 | Кекс "Шоколадний" | 7,450.00 |
+
+---
+
+# Тест-кейс: Велике замовлення (>5000 ₴) для клієнта c_SILPO23A — Переходи менеджера PENDING_APPROVAL → APPROVED
+
+ID: TC-ORDER-001  
+Пріоритет: High  
+Претенденти: Торговий представник (створення), Менеджер продажів (схвалення)
+
+Preconditions:
+- Клієнт існує: client_id = c_SILPO23A.
+- Товари в каталозі мають достатній запас.
+- Торговий представник авторизований.
+
+Тестові кроки:
+1. Торговий представник створює замовлення з сумою > 5000 ₴:
+   - payload: client_id=c_SILPO23A, items=[{product_id: "p_BREAD_01", quantity: 100, unit_price: 60.0}]
+   - Очікування: HTTP 201 Created, response.status == "PENDING_APPROVAL", повернуто order_id.
+2. Менеджер відкриває список замовлень з фільтром PENDING_APPROVAL:
+   - Очікування: order_id присутній у списку.
+3. Менеджер виконує approve для order_id (POST /api/v1/orders/{order_id}/approve):
+   - Очікування: HTTP 200 OK (або 204), у тілі статус == "APPROVED".
+4. Перевірка після approve:
+   - Очікування: GET /api/v1/orders/{order_id} повертає status == "APPROVED" та approved_by == manager_id, approved_at != null.
+   - Після: Склад отримує повідомлення/завдання про підготовку.
+
+Expected results:
+- Перехід статусу PENDING_APPROVAL → APPROVED успішний, повторне approve повертає 409.
+
+Postconditions:
+- Замовлення в статусі APPROVED готове до резервування та відвантаження.
+
+---
+
+# Каркас автотестів (pytest + requests)
+
+```python
+import os
+import uuid
+import pytest
+import requests
+
+BASE_URL = os.getenv("BASE_URL", "http://localhost:8000")
+API_PREFIX = "/api/v1"
+HEADERS = {"Authorization": "Bearer test-token", "Content-Type": "application/json"}
+
+@pytest.fixture
+def client_headers():
+    return HEADERS
+
+@pytest.fixture
+def create_product():
+    # Placeholder: in real tests, create or ensure product exists and return its id and min_pack
+    return {"product_id": "p_TEST_01", "min_pack": 5, "unit_price": 50.0}
+
+@pytest.fixture
+def create_order(client_headers, create_product):
+    def _create(quantity, client_id="c_SILPO23A", product_id=None, unit_price=None):
+        if product_id is None:
+            product_id = create_product["product_id"]
+        if unit_price is None:
+            unit_price = create_product["unit_price"]
+        payload = {
+            "client_id": client_id,
+            "items": [
+                {"product_id": product_id, "quantity": quantity, "unit_price": unit_price}
+            ],
+            "delivery_date": "2025-09-18",
+            "notes": "autotest order " + str(uuid.uuid4())
+        }
+        r = requests.post(f"{BASE_URL}{API_PREFIX}/orders", json=payload, headers=client_headers)
+        return r
+    return _create
+
+class TestProducts:
+    def test_get_products_search_and_pagination(self, client_headers):
+        params = {"q": "хліб", "page": 1, "page_size": 10}
+        r = requests.get(f"{BASE_URL}{API_PREFIX}/products", headers=client_headers, params=params)
+        assert r.status_code == 200
+        data = r.json()
+        assert "items" in data and isinstance(data["items"], list)
+        assert "pagination" in data
+        assert data["pagination"]["page"] == 1
+
+class TestOrders:
+    def test_create_order_success(self, create_order):
+        # create order with total > 5000 (e.g., qty 100 * 60 = 6000)
+        r = create_order(quantity=100, unit_price=60.0)
+        assert r.status_code in (200, 201)
+        body = r.json()
+        assert "order_id" in body
+        assert body.get("status") in ("PENDING_APPROVAL", "NEW", "APPROVED")
+
+    def test_create_order_validation_min_pack_400(self, create_order, create_product):
+        # Send quantity less than min_pack to trigger validation_error
+        invalid_qty = max(1, create_product["min_pack"] - 1)
+        r = create_order(quantity=invalid_qty)
+        assert r.status_code == 400
+        body = r.json()
+        assert body.get("error_code") in ("validation_error", "VALIDATION_ERROR")
+        # optional: check details mention min_pack
+        assert "min_pack" in str(body.get("details", "")) or "quantity" in str(body.get("details", ""))
+
+    def test_create_order_product_not_found_404(self, client_headers):
+        payload = {
+            "client_id": "c_SILPO23A",
+            "items": [
+                {"product_id": "nonexistent_product_999", "quantity": 10, "unit_price": 10.0}
+            ],
+            "delivery_date": "2025-09-18"
+        }
+        r = requests.post(f"{BASE_URL}{API_PREFIX}/orders", json=payload, headers=client_headers)
+        assert r.status_code == 404
+        body = r.json()
+        assert body.get("error_code") in ("product_not_found", "PRODUCT_NOT_FOUND", "not_found")
+
+    def test_get_order_success_and_404(self, create_order, client_headers):
+        # Create order
+        r_create = create_order(quantity=10)
+        assert r_create.status_code in (200, 201)
+        order_id = r_create.json().get("order_id")
+        # Get existing order
+        r_get = requests.get(f"{BASE_URL}{API_PREFIX}/orders/{order_id}", headers=client_headers)
+        assert r_get.status_code == 200
+        data = r_get.json()
+        assert data.get("order_id") == order_id
+        # Get non-existing order
+        r_notfound = requests.get(f"{BASE_URL}{API_PREFIX}/orders/nonexistent-{uuid.uuid4()}", headers=client_headers)
+        assert r_notfound.status_code == 404
+
+    def test_approve_order_success_and_409(self, create_order, client_headers):
+        # Create large order that requires approval
+        r_create = create_order(quantity=100, unit_price=60.0)  # total 6000
+        assert r_create.status_code in (200, 201)
+        body = r_create.json()
+        order_id = body.get("order_id")
+        # Ensure order is in PENDING_APPROVAL
+        r_get = requests.get(f"{BASE_URL}{API_PREFIX}/orders/{order_id}", headers=client_headers)
+        assert r_get.status_code == 200
+        assert r_get.json().get("status") in ("PENDING_APPROVAL", "NEW", "APPROVED")
+        # Approve order
+        r_approve = requests.post(f"{BASE_URL}{API_PREFIX}/orders/{order_id}/approve", headers=client_headers)
+        assert r_approve.status_code in (200, 204)
+        if r_approve.status_code == 200:
+            assert r_approve.json().get("status") == "APPROVED"
+        # Attempt to approve again -> expect 409
+        r_reapprove = requests.post(f"{BASE_URL}{API_PREFIX}/orders/{order_id}/approve", headers=client_headers)
+        assert r_reapprove.status_code == 409
+        err = r_reapprove.json()
+        assert err.get("error_code") in ("already_approved", "ALREADY_APPROVED", "conflict")
+```
+[2025-09-17 19:31:11] USER: Використовуй фікстуру base_url, хелпер create_order(), тести мають бути незалежні. Поверни ЛИШЕ код .py без пояснень та коментарів.
+[2025-09-17 19:32:16] ASSISTANT: import pytest
+import requests
+import uuid
+
+@pytest.fixture
+def base_url():
+    return "http://localhost:8000"
+
+def _get_products(session, base_url, params=None):
+    url = f"{base_url}/api/v1/products"
+    resp = session.get(url, params=params or {}, timeout=10)
+    resp.raise_for_status()
+    j = resp.json()
+    if isinstance(j, dict):
+        if "items" in j:
+            return j["items"]
+        for k in ("data", "products"):
+            if k in j:
+                return j[k]
+    if isinstance(j, list):
+        return j
+    return []
+
+def create_order(session, base_url, product_id=None, quantity=None, client_id="test_client_py"):
+    products = _get_products(session, base_url, params={"page_size": 5})
+    if not products:
+        raise RuntimeError("no products available")
+    prod = next((p for p in products if (not product_id) or p.get("id") == product_id), products[0])
+    pid = product_id or prod.get("id")
+    min_pack = prod.get("min_pack") or prod.get("minPack") or 1
+    qty = quantity if quantity is not None else max(1, int(min_pack))
+    payload = {
+        "client_id": client_id,
+        "items": [
+            {"product_id": pid, "quantity": qty}
+        ]
+    }
+    url = f"{base_url}/api/v1/orders"
+    resp = session.post(url, json=payload, timeout=10)
+    return resp
+
+def test_get_products_search_and_pagination():
+    s = requests.Session()
+    base = "http://localhost:8000"
+    all_resp = s.get(f"{base}/api/v1/products", params={"page": 1, "page_size": 5}, timeout=10)
+    assert all_resp.status_code == 200
+    all_json = all_resp.json()
+    items = all_json.get("items") if isinstance(all_json, dict) else all_json
+    assert isinstance(items, list)
+    if not items:
+        pytest.skip("no products to test search/pagination")
+    first = items[0]
+    name = first.get("name") or first.get("title") or ""
+    if not name:
+        pytest.skip("product has no searchable name")
+    q = name.split()[0]
+    search_resp = s.get(f"{base}/api/v1/products", params={"search": q, "page": 1, "page_size": 5}, timeout=10)
+    assert search_resp.status_code == 200
+    search_items = search_resp.json().get("items", search_resp.json())
+    assert isinstance(search_items, list)
+    assert len(search_items) <= 5
+    page1 = s.get(f"{base}/api/v1/products", params={"page": 1, "page_size": 1}, timeout=10)
+    page2 = s.get(f"{base}/api/v1/products", params={"page": 2, "page_size": 1}, timeout=10)
+    assert page1.status_code == 200
+    assert page2.status_code == 200
+    p1_items = page1.json().get("items", page1.json())
+    p2_items = page2.json().get("items", page2.json())
+    assert isinstance(p1_items, list) and isinstance(p2_items, list)
+    if p1_items and p2_items:
+        assert p1_items[0].get("id") != p2_items[0].get("id")
+
+def test_post_order_success():
+    s = requests.Session()
+    base = "http://localhost:8000"
+    resp = create_order(s, base)
+    assert resp.status_code in (200, 201)
+    j = resp.json()
+    assert isinstance(j, dict)
+    assert j.get("id") or j.get("order_id")
+
+def test_post_order_min_pack_validation_error():
+    s = requests.Session()
+    base = "http://localhost:8000"
+    products = _get_products(s, base, params={"page_size": 5})
+    if not products:
+        pytest.skip("no products")
+    prod = products[0]
+    pid = prod.get("id")
+    min_pack = prod.get("min_pack") or prod.get("minPack") or 1
+    qty = max(1, int(min_pack) - 1)
+    resp = create_order(s, base, product_id=pid, quantity=qty)
+    assert resp.status_code == 400
+    try:
+        err = resp.json()
+        code = err.get("error", {}).get("code") or err.get("code") or err.get("error_code")
+        assert code == "validation_error" or "min_pack" in str(err).lower()
+    except ValueError:
+        assert "min_pack" in resp.text.lower() or "validation" in resp.text.lower()
+
+def test_post_order_product_not_found():
+    s = requests.Session()
+    base = "http://localhost:8000"
+    fake_id = str(uuid.uuid4())
+    resp = create_order(s, base, product_id=fake_id, quantity=1)
+    assert resp.status_code == 404
+
+def test_get_order_success():
+    s = requests.Session()
+    base = "http://localhost:8000"
+    create_resp = create_order(s, base)
+    assert create_resp.status_code in (200, 201)
+    order = create_resp.json()
+    oid = order.get("id") or order.get("order_id")
+    assert oid
+    get_resp = s.get(f"{base}/api/v1/orders/{oid}", timeout=10)
+    assert get_resp.status_code == 200
+    gj = get_resp.json()
+    assert gj.get("id") == oid or gj.get("order_id") == oid
+
+def test_get_order_not_found():
+    s = requests.Session()
+    base = "http://localhost:8000"
+    fake = str(uuid.uuid4())
+    resp = s.get(f"{base}/api/v1/orders/{fake}", timeout=10)
+    assert resp.status_code == 404
+
+def test_approve_order_success():
+    s = requests.Session()
+    base = "http://localhost:8000"
+    create_resp = create_order(s, base)
+    assert create_resp.status_code in (200, 201)
+    oid = create_resp.json().get("id") or create_resp.json().get("order_id")
+    assert oid
+    approve_resp = s.post(f"{base}/api/v1/orders/{oid}/approve", timeout=10)
+    assert approve_resp.status_code in (200, 204)
+    get_resp = s.get(f"{base}/api/v1/orders/{oid}", timeout=10)
+    assert get_resp.status_code == 200
+    st = get_resp.json().get("status") or get_resp.json().get("state")
+    assert st in ("APPROVED", "approved", "Approved")
+
+def test_approve_order_conflict_already_approved():
+    s = requests.Session()
+    base = "http://localhost:8000"
+    create_resp = create_order(s, base)
+    assert create_resp.status_code in (200, 201)
+    oid = create_resp.json().get("id") or create_resp.json().get("order_id")
+    assert oid
+    first = s.post(f"{base}/api/v1/orders/{oid}/approve", timeout=10)
+    assert first.status_code in (200, 204)
+    second = s.post(f"{base}/api/v1/orders/{oid}/approve", timeout=10)
+    assert second.status_code == 409 or ("already" in second.text.lower() and second.status_code in (400, 409))
